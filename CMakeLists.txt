@@ -66,6 +66,39 @@ if(DEFINED FW_VERSION)
     )
 endif()
 
+set(APP_FLASH_LENGTH 0x2800)
+
+function(configure_app_slot target_name output_name flash_origin)
+    set_target_properties(${target_name} PROPERTIES
+        OUTPUT_NAME ${output_name}
+        ADDITIONAL_CLEAN_FILES ${output_name}.map
+    )
+
+    target_compile_definitions(${target_name} PRIVATE
+        APP_FLASH_ORIGIN=${flash_origin}
+        APP_FLASH_LENGTH=${APP_FLASH_LENGTH}
+    )
+
+    if(DEFINED FW_VERSION)
+        target_compile_definitions(${target_name} PRIVATE
+            FW_VERSION="${FW_VERSION}"
+        )
+    endif()
+
+    target_link_options(${target_name} PRIVATE
+        "LINKER:--defsym=APP_FLASH_ORIGIN=${flash_origin}"
+        "LINKER:--defsym=APP_FLASH_LENGTH=${APP_FLASH_LENGTH}"
+        "SHELL:-Wl,-Map=$<TARGET_FILE_DIR:${target_name}>/$<TARGET_FILE_BASE_NAME:${target_name}>.map"
+    )
+
+    add_custom_command(TARGET ${target_name} POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary
+            $<TARGET_FILE:${target_name}>
+            $<TARGET_FILE_DIR:${target_name}>/$<TARGET_FILE_BASE_NAME:${target_name}>.bin
+        COMMENT "Generating ${output_name}.bin"
+    )
+endfunction()
+
 # Remove wrong libob.a library dependency when using cpp files
 list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 
@@ -76,9 +109,27 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     # Add user defined libraries
 )
 
-add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary
-        $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
-        $<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>/$<TARGET_FILE_BASE_NAME:${CMAKE_PROJECT_NAME}>.bin
-    COMMENT "Generating binary file"
+configure_app_slot(${CMAKE_PROJECT_NAME} application_app1 0x0800A000)
+
+add_executable(application_app2
+    Core/Src/main.c
+    Core/Src/stm32f1xx_it.c
+    Core/Src/stm32f1xx_hal_msp.c
+    Core/Src/sysmem.c
+    Core/Src/syscalls.c
+    startup_stm32f103xb.s
+    Core/Src/log/log.c
+    Core/Src/log/SEGGER_RTT.c
 )
+
+target_include_directories(application_app2 PRIVATE
+    Core/Inc/log
+)
+
+target_link_libraries(application_app2
+    stm32cubemx
+    STM32_Drivers
+    ${TOOLCHAIN_LINK_LIBRARIES}
+)
+
+configure_app_slot(application_app2 application_app2 0x0800C800)

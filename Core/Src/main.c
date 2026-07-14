@@ -88,6 +88,9 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
+#ifdef APP_FLASH_ORIGIN
+  SCB->VTOR = APP_FLASH_ORIGIN;
+#endif
 
   /* USER CODE END 1 */
 
@@ -117,14 +120,15 @@ if (HAL_UART_Receive_IT(&huart1, (uint8_t*)&receiveByte, 1U) != HAL_OK)
   }
   /* USER CODE END 2 */
 log_print("Firmware version: ");
-log_println(FW_VERSION);
+log_print(FW_VERSION);
+log_printf("APP region: %.8X\n", APP_FLASH_ORIGIN);
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
     /* USER CODE END WHILE */
     HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
-    log_println("Blink!");
+    // log_println("Blink!");
     HAL_Delay(2000);
     /* USER CODE BEGIN 3 */
   }

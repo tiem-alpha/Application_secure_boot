@@ -8,7 +8,7 @@
 extern "C"
 {
 #endif
-
+#define LOG_ENABLE_PRINTF
 /** Initialize the logging backend. */
 void log_init();
 
